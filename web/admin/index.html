@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OceanGate admin</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; --line: #8884; --muted: #888; --accent: #2563eb; --bad: #dc2626; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 0; }
+  header { display: flex; gap: 1rem; align-items: center; padding: .75rem 1.25rem; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 1rem; margin: 0; flex: 1; }
+  nav button { background: none; border: 0; padding: .4rem .7rem; cursor: pointer; font: inherit; color: inherit; border-radius: 6px; }
+  nav button[aria-current="true"] { background: #8882; font-weight: 600; }
+  main { padding: 1.25rem; max-width: 1100px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td code, pre { font: 12px ui-monospace, monospace; }
+  pre { white-space: pre-wrap; word-break: break-word; margin: 0; max-height: 12rem; overflow: auto; }
+  input, select { font: inherit; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
+  button.act { font: inherit; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); }
+  form.row, .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: 0 0 1rem; }
+  .muted { color: var(--muted); }
+  #msg { min-height: 1.2em; margin-bottom: .75rem; }
+  #msg.err { color: var(--bad); }
+  #login { max-width: 30rem; margin: 4rem auto; padding: 0 1.25rem; }
+  #login input { width: 100%; margin: .5rem 0 1rem; }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h1>OceanGate admin</h1>
+  <p class="muted">Paste the service key (print it with <code>oceangate keys</code>). It is kept only in this tab's session storage.</p>
+  <form id="loginForm">
+    <input id="keyInput" type="password" autocomplete="off" placeholder="service key" required>
+    <button class="act primary">Open dashboard</button>
+  </form>
+  <p id="loginMsg" class="muted"></p>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <h1>OceanGate admin</h1>
+    <nav>
+      <button data-tab="users">Users</button>
+      <button data-tab="docs">Documents</button>
+      <button data-tab="files">Files</button>
+      <button data-tab="config">Config</button>
+    </nav>
+    <a class="act" id="back" href="/" hidden style="text-decoration:none">← Console</a>
+    <button class="act" id="logout">Forget key</button>
+  </header>
+  <main>
+    <div id="msg"></div>
+    <section data-panel="users" hidden>
+      <form class="row" id="newUser">
+        <input name="email" type="email" placeholder="email" required>
+        <input name="password" type="password" placeholder="password (8+ chars)" minlength="8" required>
+        <button class="act primary">Create user</button>
+      </form>
+      <table><thead><tr><th>Email</th><th>ID</th><th>Created</th><th>Last sign-in</th><th></th></tr></thead><tbody id="users"></tbody></table>
+      <div class="row" style="margin-top:1rem"><button class="act" id="moreUsers" hidden>Load more</button></div>
+    </section>
+    <section data-panel="docs" hidden>
+      <form class="row" id="docForm">
+        <select name="c" id="collections"></select>
+        <input name="custom" placeholder="or type a collection name" pattern="[A-Za-z0-9_\-]{1,64}">
+        <button class="act primary">List</button>
+      </form>
+      <table><thead><tr><th>ID</th><th>Owner</th><th>Updated</th><th>Data</th><th></th></tr></thead><tbody id="docs"></tbody></table>
+      <div class="row" style="margin-top:1rem"><button class="act" id="moreDocs" hidden>Load more</button></div>
+    </section>
+    <section data-panel="files" hidden>
+      <form class="row" id="fileForm">
+        <select name="b" id="buckets"></select>
+        <input name="custom" placeholder="or type a bucket name" pattern="[A-Za-z0-9_\-]{1,64}">
+        <input name="prefix" placeholder="path prefix">
+        <button class="act primary">List</button>
+      </form>
+      <table><thead><tr><th>Path</th><th>Size</th><th>Type</th><th>Owner</th><th>Updated</th><th></th></tr></thead><tbody id="files"></tbody></table>
+      <div class="row" style="margin-top:1rem"><button class="act" id="moreFiles" hidden>Load more</button></div>
+    </section>
+    <section data-panel="config" hidden>
+      <pre id="config"></pre>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import { createClient } from "../sdk/oceangate.js";
+
+// The API lives where this page is mounted: / for a single gateway, or
+// /p/<ref>/ for a project on the multi-project platform.
+const BASE = location.origin + location.pathname.replace(/\/admin(\/.*)?$/, "");
+const KEY = "oceangate.admin.key:" + BASE;
+const $ = (s) => document.querySelector(s);
+let og = null;
+let cfg = null;
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "onclick") e.addEventListener("click", v);
+    else if (k === "class") e.className = v;
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(k ?? ""));
+  return e;
+}
+const when = (t) => (t ? new Date(t).toLocaleString() : "—");
+function say(text, err = false) {
+  const m = $("#msg");
+  m.textContent = text || "";
+  m.className = err ? "err" : "muted";
+}
+async function guard(fn) {
+  try {
+    say("");
+    await fn();
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) return signOut("That key was rejected: " + e.message);
+    say(e.message || String(e), true);
+  }
+}
+
+async function open(key) {
+  const c = createClient(BASE, key, { persistSession: false, autoRefresh: false });
+  cfg = await c.admin.config(); // validates the key
+  og = c;
+  sessionStorage.setItem(KEY, key);
+  $("#login").hidden = true;
+  $("#app").hidden = false;
+  fill($("#collections"), Object.keys(cfg.collections || {}).sort());
+  fill($("#buckets"), Object.keys(cfg.buckets || {}).sort());
+  $("#config").textContent = JSON.stringify(cfg, null, 2);
+  tab("users");
+}
+function fill(sel, names) {
+  sel.replaceChildren(el("option", { value: "" }, names.length ? "— configured —" : "— none configured —"), ...names.map((n) => el("option", { value: n }, n)));
+}
+function signOut(why) {
+  sessionStorage.removeItem(KEY);
+  og = null;
+  $("#app").hidden = true;
+  $("#login").hidden = false;
+  $("#loginMsg").textContent = why || "";
+}
+
+function tab(name) {
+  for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-current", String(b.dataset.tab === name));
+  for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== name;
+  say("");
+  if (name === "users") guard(() => loadUsers(true));
+}
+
+// ---- users
+let usersNext = "";
+async function loadUsers(reset) {
+  if (reset) { $("#users").replaceChildren(); usersNext = ""; }
+  const page = await og.admin.users.list({ limit: 100, after: usersNext || undefined });
+  for (const u of page.users) {
+    const row = el("tr", {},
+      el("td", {}, u.email),
+      el("td", {}, el("code", {}, u.id)),
+      el("td", {}, when(u.created_at)),
+      el("td", {}, when(u.last_sign_in_at)),
+      el("td", {},
+        el("button", { class: "act", onclick: () => guard(async () => { await og.admin.users.signOut(u.id); say(`Signed ${u.email} out everywhere.`); }) }, "Sign out"), " ",
+        el("button", { class: "act danger", onclick: () => guard(async () => {
+          if (!confirm(`Delete ${u.email}? This cannot be undone.`)) return;
+          await og.admin.users.delete(u.id);
+          row.remove();
+          say(`Deleted ${u.email}.`);
+        }) }, "Delete")));
+    $("#users").append(row);
+  }
+  usersNext = page.next;
+  $("#moreUsers").hidden = !usersNext;
+  if (reset && !page.users.length) $("#users").append(el("tr", {}, el("td", { colspan: "5", class: "muted" }, "No users yet.")));
+}
+$("#moreUsers").addEventListener("click", () => guard(() => loadUsers(false)));
+$("#newUser").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  guard(async () => {
+    const u = await og.admin.users.create({ email: f.get("email"), password: f.get("password") });
+    e.target.reset();
+    await loadUsers(true);
+    say(`Created ${u.email}.`);
+  });
+});
+
+// ---- documents
+let docsCol = "", docsNext = "";
+async function loadDocs(reset) {
+  if (reset) { $("#docs").replaceChildren(); docsNext = ""; }
+  const col = og.collection(docsCol);
+  const page = await col.list({ limit: 100, after: docsNext || undefined });
+  for (const d of page.items) {
+    const row = el("tr", {},
+      el("td", {}, el("code", {}, d.id)),
+      el("td", {}, d.owner ? el("code", {}, d.owner) : "—"),
+      el("td", {}, when(d.updated_at)),
+      el("td", {}, el("pre", {}, JSON.stringify(d.data, null, 2))),
+      el("td", {}, el("button", { class: "act danger", onclick: () => guard(async () => {
+        if (!confirm(`Delete document ${d.id}?`)) return;
+        await col.delete(d.id);
+        row.remove();
+      }) }, "Delete")));
+    $("#docs").append(row);
+  }
+  docsNext = page.next;
+  $("#moreDocs").hidden = !docsNext;
+  if (reset && !page.items.length) $("#docs").append(el("tr", {}, el("td", { colspan: "5", class: "muted" }, "No documents.")));
+}
+$("#docForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  docsCol = f.get("custom") || f.get("c");
+  if (!docsCol) return say("Pick or type a collection.", true);
+  guard(() => loadDocs(true));
+});
+$("#moreDocs").addEventListener("click", () => guard(() => loadDocs(false)));
+
+// ---- files
+let filesBucket = "", filesPrefix = "", filesNext = "";
+async function loadFiles(reset) {
+  if (reset) { $("#files").replaceChildren(); filesNext = ""; }
+  const b = og.bucket(filesBucket);
+  const page = await b.list({ prefix: filesPrefix, limit: 100, after: filesNext || undefined });
+  for (const f of page.files) {
+    const row = el("tr", {},
+      el("td", {}, el("code", {}, f.path)),
+      el("td", {}, f.size.toLocaleString() + " B"),
+      el("td", {}, f.content_type),
+      el("td", {}, f.owner ? el("code", {}, f.owner) : "—"),
+      el("td", {}, when(f.updated_at)),
+      el("td", {},
+        el("button", { class: "act", onclick: () => guard(async () => {
+          const blob = await b.download(f.path);
+          const a = el("a", { href: URL.createObjectURL(blob), download: f.path.split("/").pop() });
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+        }) }, "Download"), " ",
+        el("button", { class: "act danger", onclick: () => guard(async () => {
+          if (!confirm(`Delete ${f.path}?`)) return;
+          await b.remove(f.path);
+          row.remove();
+        }) }, "Delete")));
+    $("#files").append(row);
+  }
+  filesNext = page.next;
+  $("#moreFiles").hidden = !filesNext;
+  if (reset && !page.files.length) $("#files").append(el("tr", {}, el("td", { colspan: "6", class: "muted" }, "No files.")));
+}
+$("#fileForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  filesBucket = f.get("custom") || f.get("b");
+  filesPrefix = f.get("prefix") || "";
+  if (!filesBucket) return say("Pick or type a bucket.", true);
+  guard(() => loadFiles(true));
+});
+$("#moreFiles").addEventListener("click", () => guard(() => loadFiles(false)));
+
+// ---- shell
+for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => tab(b.dataset.tab));
+$("#logout").addEventListener("click", () => signOut());
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#loginMsg").textContent = "Checking…";
+  try {
+    await open($("#keyInput").value.trim());
+    $("#keyInput").value = "";
+  } catch (err) {
+    $("#loginMsg").textContent = err.status === 403 ? "That is not the service key (the anon key can't administer)." : err.message;
+  }
+});
+
+if (location.pathname.startsWith("/p/")) $("#back").hidden = false;
+const saved = sessionStorage.getItem(KEY);
+if (saved) open(saved).catch((e) => signOut(e.message));
+else signOut();
+</script>
+</body>
+</html>

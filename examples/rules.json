@@ -1,0 +1,11 @@
+{
+  "collections": {
+    "todos": { "read": "owner", "write": "owner" },
+    "posts": { "read": "public", "write": "authenticated", "delete": "owner", "update": "owner" }
+  },
+  "buckets": {
+    "avatars": { "read": "public", "write": "owner" },
+    "private": { "read": "owner", "write": "owner" }
+  },
+  "signup": true
+}

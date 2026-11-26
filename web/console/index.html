@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OceanGate Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e7490'/%3E%3Cpath d='M6 19c3-3 6-3 10 0s7 3 10 0M6 13c3-3 6-3 10 0s7 3 10 0' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f8fa; --panel: #fff; --text: #14181f; --muted: #5f6b7a; --line: #e2e6eb;
+    --accent: #0e7490; --accent-ink: #fff; --accent-soft: #e0f2f6; --bad: #c42b2b; --ok: #1a7f4b;
+    --code: #f1f3f6; --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1216; --panel: #161a20; --text: #e7eaee; --muted: #93a0ae; --line: #262c35;
+      --accent: #22a6c3; --accent-ink: #061317; --accent-soft: #0f2a31; --bad: #f06a6a; --ok: #4cc38a; --code: #1c2129; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--accent); }
+  code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+  [hidden] { display: none !important; }
+
+  header.top { display: flex; align-items: center; gap: 1rem; padding: .7rem 1.5rem; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: .55rem; font-weight: 650; font-size: 15px; text-decoration: none; color: inherit; }
+  .brand svg { width: 26px; height: 26px; }
+  .crumbs { color: var(--muted); display: flex; gap: .4rem; align-items: center; flex: 1; min-width: 0; }
+  .crumbs a { color: inherit; text-decoration: none; }
+  .crumbs b { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who { color: var(--muted); font-size: 13px; }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+  h1 { font-size: 22px; margin: 0 0 .25rem; letter-spacing: -.01em; }
+  h2 { font-size: 15px; margin: 0 0 .75rem; }
+  p.sub { color: var(--muted); margin: 0 0 1.5rem; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.25rem; }
+  .row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+
+  button, .btn { font: inherit; font-weight: 550; padding: .45rem .9rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .4rem; }
+  button:hover, .btn:hover { border-color: var(--muted); }
+  button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.danger { color: var(--bad); }
+  button.danger.solid { background: var(--bad); border-color: var(--bad); color: #fff; }
+  button.ghost { border-color: transparent; background: transparent; }
+  button:disabled { opacity: .55; cursor: default; }
+  input, select, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .6rem; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  label.field { display: grid; gap: .3rem; margin-bottom: .9rem; font-weight: 550; font-size: 13px; }
+  label.field input { width: 100%; font-weight: 400; }
+
+  /* auth */
+  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 3rem; align-items: center; min-height: calc(100vh - 140px); }
+  .hero h1 { font-size: 34px; line-height: 1.15; margin-bottom: 1rem; }
+  .hero ul { padding-left: 1.1rem; color: var(--muted); }
+  .hero li { margin: .35rem 0; }
+  .hero li b { color: var(--text); font-weight: 600; }
+  .tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1.25rem; }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: .55rem .8rem; color: var(--muted); }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  @media (max-width: 800px) { .hero { grid-template-columns: 1fr; gap: 1.5rem; min-height: 0; } }
+
+  /* projects */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; text-decoration: none; color: inherit; display: grid; gap: .35rem; }
+  .card:hover { border-color: var(--accent); }
+  .card b { font-size: 15px; }
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+  /* keys + code */
+  .kv { display: grid; grid-template-columns: 9rem 1fr auto; gap: .5rem .75rem; align-items: center; }
+  .kv > .label { color: var(--muted); font-size: 13px; }
+  .secret { background: var(--code); border-radius: 6px; padding: .45rem .6rem; overflow-x: auto; white-space: nowrap; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: .1rem .45rem; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+  .pill.warn { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+  .code { position: relative; }
+  .code pre { background: var(--code); border-radius: 8px; padding: .9rem 1rem; overflow-x: auto; margin: 0; line-height: 1.55; }
+  .code button { position: absolute; top: .45rem; right: .45rem; padding: .2rem .55rem; font-size: 12px; }
+  .snippet-tabs { display: flex; gap: .25rem; margin-bottom: .6rem; flex-wrap: wrap; }
+  .snippet-tabs button { padding: .25rem .7rem; font-size: 13px; }
+  .snippet-tabs button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  /* rules */
+  table.rules { width: 100%; border-collapse: collapse; }
+  table.rules th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: .3rem .35rem; }
+  table.rules td { padding: .3rem .35rem; }
+  table.rules input { width: 100%; }
+  table.rules select { width: 100%; }
+
+  .toast { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: .55rem 1rem; border-radius: 8px; font-size: 13px; box-shadow: 0 6px 24px #0003; z-index: 20; }
+  .toast.err { background: var(--bad); color: #fff; }
+  .status { font-size: 13px; }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--bad); }
+  dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); padding: 1.25rem; max-width: 26rem; width: calc(100% - 2rem); }
+  dialog::backdrop { background: #0007; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0e7490"/><path d="M6 19c3-3 6-3 10 0s7 3 10 0M6 13c3-3 6-3 10 0s7 3 10 0" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+    OceanGate
+  </a>
+  <nav class="crumbs" id="crumbs"></nav>
+  <span class="who" id="who"></span>
+  <button class="ghost" id="signOut" hidden>Sign out</button>
+</header>
+
+<main id="view"></main>
+<div class="toast" id="toast" hidden></div>
+
+<!-- ============ templates ============ -->
+<template id="t-auth">
+  <section class="hero">
+    <div>
+      <h1>A backend for your app, on OceanBase.</h1>
+      <p class="sub">Create a project and get an API URL and keys right away. Your app then talks to it from the browser or a server with plain <code>fetch</code> or the JS SDK.</p>
+      <ul>
+        <li><b>Auth</b>: email and password sign-up, sessions with rotating refresh tokens</li>
+        <li><b>Documents</b>: JSON collections with filters, paging and optimistic locking</li>
+        <li><b>Storage</b>: public and private file buckets</li>
+        <li><b>Realtime</b>: live change streams over Server-Sent Events</li>
+        <li><b>Access rules</b>: public, signed-in, owner-only or server-only, per collection and bucket</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-mode="signin" aria-selected="true">Sign in</button>
+        <button role="tab" data-mode="signup" aria-selected="false">Create account</button>
+      </div>
+      <form id="authForm">
+        <label class="field">Email <input name="email" type="email" autocomplete="email" required></label>
+        <label class="field">Password <input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <button class="primary" style="width:100%;justify-content:center" id="authSubmit">Sign in</button>
+        <p class="status err" id="authMsg"></p>
+      </form>
+    </div>
+  </section>
+</template>
+
+<template id="t-projects">
+  <div class="row" style="margin-bottom:1.5rem">
+    <div><h1>Projects</h1><p class="sub" style="margin:0">Each project has its own API, keys, users and data.</p></div>
+    <span class="spacer"></span>
+    <button class="primary" id="newProject">+ New project</button>
+  </div>
+  <form class="panel row" id="newForm" hidden>
+    <input name="name" placeholder="Project name, e.g. My todo app" maxlength="64" required style="flex:1;min-width:14rem">
+    <button class="primary">Create project</button>
+    <button type="button" class="ghost" id="cancelNew">Cancel</button>
+  </form>
+  <div class="grid" id="projectGrid"></div>
+</template>
+
+<template id="t-project">
+  <div class="row" style="margin-bottom:.25rem">
+    <h1 id="pName"></h1>
+    <span class="pill mono" id="pRef"></span>
+  </div>
+  <p class="sub" id="pCreated"></p>
+  <div class="tabs" role="tablist" id="pTabs">
+    <button role="tab" data-tab="api">API &amp; keys</button>
+    <button role="tab" data-tab="rules">Access rules</button>
+    <button role="tab" data-tab="data">Data</button>
+    <button role="tab" data-tab="settings">Settings</button>
+  </div>
+
+  <section data-panel="api">
+    <div class="panel">
+      <div class="row" style="margin-bottom:1rem"><h2 style="margin:0">Connection</h2><span class="spacer"></span><button id="testConn">Test connection</button><span class="status" id="connStatus"></span></div>
+      <div class="kv">
+        <span class="label">Project URL</span><code class="secret" id="kUrl"></code><button data-copy="kUrl">Copy</button>
+        <span class="label">Anon key <span class="pill">public</span></span><code class="secret" id="kAnon"></code><button data-copy="kAnon">Copy</button>
+        <span class="label">Service key <span class="pill warn">secret</span></span><code class="secret" id="kService"></code><span class="row" style="gap:.35rem"><button id="reveal">Reveal</button><button data-copy="kService">Copy</button></span>
+      </div>
+      <p class="muted small" style="margin:.9rem 0 0">The anon key is safe to put in web pages, because your access rules decide what it can do. The service key ignores every rule, so keep it on servers only.</p>
+    </div>
+    <div class="panel">
+      <h2>Quick start</h2>
+      <div class="snippet-tabs" id="snipTabs"></div>
+      <div class="code"><button data-copy="snippet">Copy</button><pre id="snippet"></pre></div>
+    </div>
+  </section>
+
+  <section data-panel="rules" hidden>
+    <div class="panel">
+      <h2>Collections <span class="muted small" style="font-weight:400">(JSON documents)</span></h2>
+      <table class="rules"><thead><tr><th style="width:28%">Name</th><th>Read</th><th>Create</th><th>Update</th><th>Delete</th><th></th></tr></thead><tbody id="colRows"></tbody></table>
+      <button class="ghost" id="addCol" style="margin-top:.4rem">+ Add collection</button>
+    </div>
+    <div class="panel">
+      <h2>Buckets <span class="muted small" style="font-weight:400">(files)</span></h2>
+      <p class="muted small" style="margin-top:-.4rem">In a bucket, <b>owner</b> means a file whose first path segment is the user's id, e.g. <code>&lt;user-id&gt;/avatar.png</code>. <b>public</b> read means anyone can fetch the file, even without a key.</p>
+      <table class="rules"><thead><tr><th style="width:28%">Name</th><th>Read</th><th>Create</th><th>Update</th><th>Delete</th><th></th></tr></thead><tbody id="bucketRows"></tbody></table>
+      <button class="ghost" id="addBucket" style="margin-top:.4rem">+ Add bucket</button>
+    </div>
+    <div class="panel">
+      <h2>Auth and browsers</h2>
+      <label class="row" style="margin-bottom:1rem"><input type="checkbox" id="signupOpen"> Anyone can sign up (turn off to create users from your server only)</label>
+      <label class="field" style="margin:0"><span>Allowed browser origins (CORS), one per line. <code>*</code> allows any site.</span>
+        <textarea id="cors" rows="3" class="mono" placeholder="https://myapp.com"></textarea>
+      </label>
+    </div>
+    <div class="row">
+      <span class="muted small">Collections and buckets that aren't listed can only be reached with the service key.</span>
+      <span class="spacer"></span>
+      <span class="status" id="rulesStatus"></span>
+      <button class="primary" id="saveRules">Save rules</button>
+    </div>
+  </section>
+
+  <section data-panel="data" hidden>
+    <div class="panel">
+      <h2>Data browser</h2>
+      <p class="muted">See and manage this project's users, documents and files. The browser uses the project's service key and keeps it only in this tab.</p>
+      <button class="primary" id="openData">Open data browser →</button>
+    </div>
+    <div class="panel">
+      <h2>Raw endpoints</h2>
+      <div class="code"><pre id="endpoints"></pre></div>
+    </div>
+  </section>
+
+  <section data-panel="settings" hidden>
+    <div class="panel">
+      <h2>Project name</h2>
+      <form class="row" id="renameForm"><input name="name" maxlength="64" required style="flex:1;min-width:14rem"><button>Rename</button></form>
+    </div>
+    <div class="panel">
+      <h2>Regenerate API keys</h2>
+      <p class="muted">This issues a new anon key and service key. The old keys stop working at once, and every user is signed out. Any app still using the old keys will break until you update it.</p>
+      <button class="danger" id="rotate">Regenerate keys</button>
+    </div>
+    <div class="panel" style="border-color:color-mix(in srgb, var(--bad) 40%, var(--line))">
+      <h2>Delete project</h2>
+      <p class="muted">This permanently deletes the project and all its users, documents and files. It cannot be undone.</p>
+      <button class="danger solid" id="delete">Delete project</button>
+    </div>
+  </section>
+</template>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="cTitle"></h2>
+    <p class="muted" id="cBody"></p>
+    <label class="field" id="cTypeWrap" hidden><span id="cTypeLabel"></span><input id="cType" autocomplete="off"></label>
+    <div class="row" style="justify-content:flex-end">
+      <button value="cancel">Cancel</button>
+      <button value="ok" class="danger solid" id="cOk"></button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { createClient } from "/sdk/oceangate.js";
+
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const view = $("#view");
+const ORIGIN = location.origin;
+const LEVELS = ["public", "authenticated", "owner", "service"];
+
+let boot, dev; // bootstrap info; developer-auth client
+
+// ---------------------------------------------------------------- helpers
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "class") e.className = v;
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+function tpl(id) { return document.getElementById(id).content.cloneNode(true); }
+let toastTimer;
+function toast(msg, err = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast" + (err ? " err" : "");
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), err ? 5000 : 2200);
+}
+function ago(t) {
+  const s = (Date.now() - new Date(t)) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  return new Date(t).toLocaleDateString();
+}
+function confirmDialog({ title, body, ok, typeToConfirm }) {
+  const d = $("#confirm");
+  $("#cTitle").textContent = title;
+  $("#cBody").textContent = body;
+  $("#cOk").textContent = ok;
+  $("#cTypeWrap").hidden = !typeToConfirm;
+  $("#cType").value = "";
+  if (typeToConfirm) {
+    $("#cTypeLabel").textContent = `Type "${typeToConfirm}" to confirm`;
+    $("#cOk").disabled = true;
+    $("#cType").oninput = () => ($("#cOk").disabled = $("#cType").value !== typeToConfirm);
+  } else $("#cOk").disabled = false;
+  d.showModal();
+  return new Promise((res) => d.addEventListener("close", () => res(d.returnValue === "ok"), { once: true }));
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  const src = document.getElementById(b.dataset.copy);
+  const text = src.dataset.value || src.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Copied");
+  } catch {
+    toast("Copy failed. Select the text and copy it by hand.", true);
+  }
+});
+
+// Console API call with the developer's (auto-refreshed) access token.
+async function api(method, path, body) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = await dev._token();
+    const res = await fetch(path, {
+      method,
+      headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 401 && attempt === 0 && (await dev.auth.getSession())) {
+      try { await dev.auth.refresh(); continue; } catch { /* fall through */ }
+    }
+    if (res.status === 401) {
+      await dev.auth.signOut().catch(() => {});
+      go("#/");
+      throw new Error("Your session ended. Please sign in again.");
+    }
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status, code: data.code });
+    return data;
+  }
+}
+
+// ---------------------------------------------------------------- routing
+function go(hash) { if (location.hash !== hash) location.hash = hash; else route(); }
+window.addEventListener("hashchange", route);
+function crumbs(...parts) {
+  const c = $("#crumbs");
+  c.replaceChildren();
+  parts.forEach((p, i) => {
+    c.append(el("span", {}, "/"));
+    c.append(p.href ? el("a", { href: p.href }, p.text) : el("b", {}, p.text));
+  });
+}
+
+async function route() {
+  const session = await dev.auth.getSession();
+  $("#signOut").hidden = !session;
+  $("#who").textContent = session ? session.user.email : "";
+  if (!session) return renderAuth();
+  const m = location.hash.match(/^#\/p\/([a-z0-9]{16})(?:\/(\w+))?/);
+  if (m) return renderProject(m[1], m[2] || "api");
+  return renderProjects();
+}
+
+// ---------------------------------------------------------------- auth view
+function renderAuth() {
+  crumbs();
+  view.replaceChildren(tpl("t-auth"));
+  let mode = "signin";
+  for (const b of $$("[data-mode]")) b.onclick = () => {
+    mode = b.dataset.mode;
+    for (const x of $$("[data-mode]")) x.setAttribute("aria-selected", String(x === b));
+    $("#authSubmit").textContent = mode === "signin" ? "Sign in" : "Create account";
+    $("[name=password]").autocomplete = mode === "signin" ? "current-password" : "new-password";
+    $("#authMsg").textContent = "";
+  };
+  $("#authForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const btn = $("#authSubmit");
+    btn.disabled = true;
+    $("#authMsg").textContent = "";
+    try {
+      const creds = { email: f.get("email"), password: f.get("password") };
+      if (mode === "signin") await dev.auth.signIn(creds);
+      else await dev.auth.signUp(creds);
+      go("#/");
+    } catch (err) {
+      $("#authMsg").textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
+// ---------------------------------------------------------------- projects view
+async function renderProjects() {
+  crumbs({ text: "Projects" });
+  view.replaceChildren(tpl("t-projects"));
+  const grid = $("#projectGrid");
+  grid.append(el("p", { class: "muted" }, "Loading…"));
+  $("#newProject").onclick = () => { $("#newForm").hidden = false; $("#newForm [name=name]").focus(); };
+  $("#cancelNew").onclick = () => ($("#newForm").hidden = true);
+  $("#newForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector("button.primary");
+    btn.disabled = true;
+    try {
+      const p = await api("POST", "/api/projects", { name: new FormData(e.target).get("name") });
+      toast("Project created");
+      go(`#/p/${p.ref}/api`);
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  try {
+    const { projects } = await api("GET", "/api/projects");
+    grid.replaceChildren();
+    if (!projects.length) {
+      grid.style.display = "block";
+      grid.append(el("div", { class: "empty" },
+        el("p", {}, "No projects yet."),
+        el("button", { class: "primary", onclick: () => $("#newProject").click() }, "Create your first project")));
+      return;
+    }
+    projects.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    for (const p of projects) {
+      grid.append(el("a", { class: "card", href: `#/p/${p.ref}/api` },
+        el("b", {}, p.name),
+        el("span", { class: "mono muted small" }, ORIGIN + p.path),
+        el("span", { class: "muted small" }, "Created " + ago(p.created_at))));
+    }
+  } catch (err) {
+    grid.replaceChildren(el("p", { class: "status err" }, err.message));
+  }
+}
+
+// ---------------------------------------------------------------- project view
+let current = null; // the open project (full view)
+
+async function renderProject(ref, tab) {
+  if (!current || current.ref !== ref || !view.querySelector("#pTabs")) {
+    view.replaceChildren(el("p", { class: "muted" }, "Loading…"));
+    try {
+      current = await api("GET", "/api/projects/" + ref);
+    } catch (err) {
+      crumbs({ text: "Projects", href: "#/" });
+      view.replaceChildren(el("div", { class: "empty" }, el("p", {}, err.status === 404 ? "Project not found." : err.message), el("a", { class: "btn", href: "#/" }, "← All projects")));
+      current = null;
+      return;
+    }
+    view.replaceChildren(tpl("t-project"));
+    fillProject();
+  }
+  crumbs({ text: "Projects", href: "#/" }, { text: current.name });
+  for (const b of $$("#pTabs button")) {
+    b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+    b.onclick = () => go(`#/p/${ref}/${b.dataset.tab}`);
+  }
+  for (const s of $$("[data-panel]")) s.hidden = s.dataset.panel !== tab;
+}
+
+function projectURL() { return ORIGIN + current.path; }
+
+function fillProject() {
+  const p = current;
+  $("#pName").textContent = p.name;
+  $("#pRef").textContent = p.ref;
+  $("#pCreated").textContent = `Created ${new Date(p.created_at).toLocaleString()} · last changed ${ago(p.updated_at)}`;
+  crumbs({ text: "Projects", href: "#/" }, { text: p.name });
+
+  // API & keys
+  $("#kUrl").textContent = projectURL();
+  $("#kAnon").textContent = p.anon_key;
+  const svc = $("#kService");
+  svc.dataset.value = p.service_key;
+  svc.textContent = "•".repeat(40);
+  $("#reveal").onclick = () => {
+    const hidden = svc.textContent.startsWith("•");
+    svc.textContent = hidden ? p.service_key : "•".repeat(40);
+    $("#reveal").textContent = hidden ? "Hide" : "Reveal";
+  };
+  $("#testConn").onclick = testConnection;
+  renderSnippets();
+
+  // rules
+  renderRules();
+
+  // data
+  $("#openData").onclick = () => {
+    sessionStorage.setItem("oceangate.admin.key:" + projectURL(), p.service_key);
+    location.href = p.path + "/admin/";
+  };
+  $("#endpoints").textContent = [
+    ["POST", "/v1/auth/signup", "create a user"], ["POST", "/v1/auth/token", "sign in / refresh"],
+    ["GET", "/v1/auth/user", "the signed-in user"], ["POST", "/v1/collections/{name}", "insert a document"],
+    ["GET", "/v1/collections/{name}?field=eq.value", "list and filter"], ["GET", "/v1/collections/{name}/{id}", "get"],
+    ["PATCH", "/v1/collections/{name}/{id}", "merge fields"], ["PUT", "/v1/collections/{name}/{id}", "replace"],
+    ["DELETE", "/v1/collections/{name}/{id}", "delete"], ["PUT", "/v1/storage/{bucket}/{path}", "upload a file"],
+    ["GET", "/v1/storage/{bucket}/{path}", "download"], ["GET", "/v1/realtime?collections=a,b", "live changes (SSE)"],
+    ["GET", "/v1/kv/{key}", "raw key-value (service key)"],
+  ].map(([m, path, what]) => `${m.padEnd(7)}${(projectURL() + path).padEnd(projectURL().length + 40)}  ${what}`).join("\n");
+
+  // settings
+  $("#renameForm [name=name]").value = p.name;
+  $("#renameForm").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      current = await api("PATCH", "/api/projects/" + p.ref, { name: new FormData(e.target).get("name") });
+      fillProject();
+      toast("Renamed");
+    } catch (err) { toast(err.message, true); }
+  };
+  $("#rotate").onclick = async () => {
+    if (!(await confirmDialog({ title: "Regenerate API keys?", body: "The old anon and service keys stop working immediately, and every user of this project is signed out.", ok: "Regenerate keys" }))) return;
+    try {
+      current = await api("POST", `/api/projects/${p.ref}/rotate-keys`);
+      fillProject();
+      toast("New keys issued");
+      go(`#/p/${p.ref}/api`);
+    } catch (err) { toast(err.message, true); }
+  };
+  $("#delete").onclick = async () => {
+    if (!(await confirmDialog({ title: "Delete project?", body: `This permanently deletes "${p.name}" with all its users, documents and files.`, ok: "Delete forever", typeToConfirm: p.name }))) return;
+    try {
+      await api("DELETE", "/api/projects/" + p.ref);
+      current = null;
+      toast("Project deleted");
+      go("#/");
+    } catch (err) { toast(err.message, true); }
+  };
+}
+
+async function testConnection() {
+  const st = $("#connStatus");
+  st.className = "status";
+  st.textContent = "Testing…";
+  try {
+    const og = createClient(projectURL(), current.service_key, { persistSession: false });
+    const t0 = performance.now();
+    const cfg = await og.admin.config();
+    const ms = Math.round(performance.now() - t0);
+    const n = Object.keys(cfg.collections).length + Object.keys(cfg.buckets).length;
+    st.className = "status ok";
+    st.textContent = `✓ Connected in ${ms} ms · ${n} rule${n === 1 ? "" : "s"} active`;
+  } catch (err) {
+    st.className = "status err";
+    st.textContent = "✗ " + err.message;
+  }
+}
+
+// ---------------------------------------------------------------- snippets
+function firstName(kind, fallback) {
+  const rules = current.rules || {};
+  const names = Object.keys((rules[kind] || {}));
+  return names[0] || fallback;
+}
+function snippets() {
+  const url = projectURL(), anon = current.anon_key;
+  const col = firstName("collections", "todos"), bucket = firstName("buckets", "avatars");
+  return {
+    "Browser (JS)": `<script type="module">
+  import { createClient } from "${ORIGIN}/sdk/oceangate.js";
+
+  const og = createClient("${url}", "${anon}");
+
+  // Sign up (or og.auth.signIn) — the session is kept in localStorage
+  await og.auth.signUp({ email: "ada@example.com", password: "correct horse" });
+
+  // Documents
+  const ${col} = og.collection("${col}");
+  const doc = await ${col}.insert({ title: "Buy milk", done: false });
+  const { items } = await ${col}.list({ where: { done: false }, limit: 20 });
+  await ${col}.update(doc.id, { done: true });
+
+  // Live changes
+  ${col}.subscribe((change) => console.log(change.type, change.doc));
+
+  // Files (owner buckets: put files under the user's id)
+  const user = await og.auth.currentUser();
+  await og.bucket("${bucket}").upload(\`\${user.id}/avatar.png\`, fileInput.files[0]);
+  img.src = og.bucket("${bucket}").publicUrl(\`\${user.id}/avatar.png\`);
+<\/script>`,
+    "Node / server": `// npm-free: download the SDK once
+//   curl -o oceangate.js ${ORIGIN}/sdk/oceangate.js
+import { createClient } from "./oceangate.js";
+
+// The service key bypasses access rules — keep it in server env vars only.
+const og = createClient(process.env.OCEANGATE_URL, process.env.OCEANGATE_SERVICE_KEY);
+
+// Act as a user who sent you their access token
+const asUser = og.asUser(req.headers.authorization.slice(7));
+const mine = await asUser.collection("${col}").list();
+
+// Admin work
+const { users } = await og.admin.users.list({ limit: 50 });
+await og.kv.put("settings/theme", { mode: "dark" });`,
+    ".env": `OCEANGATE_URL=${url}
+OCEANGATE_ANON_KEY=${anon}
+# server only:
+OCEANGATE_SERVICE_KEY=<reveal it under Connection above>`,
+    "curl": `# Sign up and keep the access token
+curl -s ${url}/v1/auth/signup \\
+  -H "apikey: ${anon}" -H "Content-Type: application/json" \\
+  -d '{"email":"ada@example.com","password":"correct horse"}'
+
+TOKEN=<access_token from above>
+
+# Insert and list documents
+curl -s ${url}/v1/collections/${col} -H "apikey: ${anon}" -H "Authorization: Bearer $TOKEN" \\
+  -H "Content-Type: application/json" -d '{"title":"Buy milk","done":false}'
+curl -s "${url}/v1/collections/${col}?done=eq.false" -H "apikey: ${anon}" -H "Authorization: Bearer $TOKEN"`,
+    "fetch": `const URL = "${url}";
+const headers = { apikey: "${anon}", "Content-Type": "application/json" };
+
+const session = await fetch(URL + "/v1/auth/token", {
+  method: "POST", headers,
+  body: JSON.stringify({ grant_type: "password", email, password }),
+}).then((r) => r.json());
+
+const auth = { ...headers, Authorization: "Bearer " + session.access_token };
+const res = await fetch(URL + "/v1/collections/${col}?done=eq.false", { headers: auth });
+const { items, next } = await res.json();`,
+  };
+}
+let snipChoice = "Browser (JS)";
+function renderSnippets() {
+  const all = snippets();
+  const tabs = $("#snipTabs");
+  tabs.replaceChildren(...Object.keys(all).map((name) =>
+    el("button", { "aria-selected": String(name === snipChoice), onclick: () => { snipChoice = name; renderSnippets(); } }, name)));
+  $("#snippet").textContent = all[snipChoice];
+}
+
+// ---------------------------------------------------------------- rules editor
+function ruleRow(kind, name = "", rule = {}) {
+  const w = rule.write;
+  const pick = (k) => rule[k] || w || (current.rules?.default?.[k]) || "service";
+  const sel = (k) => el("select", { "data-k": k, "aria-label": k }, LEVELS.map((l) => el("option", { value: l, selected: pick(k) === l }, l)));
+  const tr = el("tr", {},
+    el("td", {}, el("input", { "data-k": "name", value: name, placeholder: kind === "col" ? "todos" : "avatars", pattern: "[A-Za-z0-9_\\-]{1,64}", "aria-label": "name" })),
+    el("td", {}, sel("read")), el("td", {}, sel("create")), el("td", {}, sel("update")), el("td", {}, sel("delete")),
+    el("td", {}, el("button", { class: "ghost danger", title: "Remove", onclick: () => tr.remove() }, "✕")));
+  return tr;
+}
+function renderRules() {
+  const r = current.rules || {};
+  $("#colRows").replaceChildren(...Object.entries(r.collections || {}).map(([n, v]) => ruleRow("col", n, v)));
+  $("#bucketRows").replaceChildren(...Object.entries(r.buckets || {}).map(([n, v]) => ruleRow("bucket", n, v)));
+  $("#addCol").onclick = () => { const row = ruleRow("col", "", { read: "owner", write: "owner" }); $("#colRows").append(row); $("input", row).focus(); };
+  $("#addBucket").onclick = () => { const row = ruleRow("bucket", "", { read: "public", write: "owner" }); $("#bucketRows").append(row); $("input", row).focus(); };
+  $("#signupOpen").checked = r.signup !== false;
+  $("#cors").value = (current.cors_origins || []).join("\n");
+  $("#rulesStatus").textContent = "";
+  $("#saveRules").onclick = saveRules;
+}
+function collectRows(tbody) {
+  const out = {};
+  for (const tr of $$("tr", tbody)) {
+    const name = $("[data-k=name]", tr).value.trim();
+    if (!name) continue;
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(name)) throw new Error(`"${name}": names use letters, digits, _ or - (max 64)`);
+    if (out[name]) throw new Error(`"${name}" is listed twice`);
+    out[name] = Object.fromEntries(["read", "create", "update", "delete"].map((k) => [k, $(`[data-k=${k}]`, tr).value]));
+  }
+  return out;
+}
+async function saveRules() {
+  const st = $("#rulesStatus");
+  try {
+    const rules = { collections: collectRows($("#colRows")), buckets: collectRows($("#bucketRows")), signup: $("#signupOpen").checked };
+    if (current.rules?.default) rules.default = current.rules.default;
+    const cors = $("#cors").value.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+    $("#saveRules").disabled = true;
+    st.className = "status";
+    st.textContent = "Saving…";
+    current = await api("PATCH", "/api/projects/" + current.ref, { rules, cors_origins: cors });
+    renderRules();
+    renderSnippets();
+    st.className = "status ok";
+    st.textContent = "✓ Saved and live";
+  } catch (err) {
+    st.className = "status err";
+    st.textContent = err.message;
+  } finally {
+    $("#saveRules").disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------- start
+$("#signOut").onclick = async () => {
+  await dev.auth.signOut();
+  current = null;
+  go("#/");
+};
+try {
+  boot = await fetch("/api/bootstrap").then((r) => r.json());
+  dev = createClient(ORIGIN + boot.auth_path, boot.anon_key);
+  dev.auth.onChange((ev) => { if (ev === "SIGNED_OUT") { current = null; route(); } });
+  await route();
+} catch (err) {
+  view.replaceChildren(el("div", { class: "empty" }, "Cannot reach the gateway: " + err.message));
+}
+</script>
+</body>
+</html>
