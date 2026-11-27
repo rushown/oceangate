@@ -33,11 +33,16 @@ async function step(name, fn) {
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
   const t = { timeout: 8000 };
+  // Clean, viewport-sized screenshots (used in the README).
+  const shot = async (name) => {
+    await page.evaluate(() => { document.querySelector("#toast")?.setAttribute("hidden", ""); window.scrollTo(0, 0); });
+    await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  };
 
   await step("landing page renders sign-in", async () => {
     await page.goto(PF + "/");
     await page.getByRole("heading", { name: /A backend for your app/ }).waitFor(t);
-    await page.screenshot({ path: SHOTS + "/1-landing.png" });
+    await shot("console-landing");
   });
   await step("create developer account", async () => {
     await page.getByRole("tab", { name: "Create account" }).click();
@@ -73,7 +78,7 @@ async function step(name, fn) {
   await step("test connection succeeds", async () => {
     await page.click("#testConn");
     await page.locator("#connStatus.ok").waitFor(t);
-    await page.screenshot({ path: SHOTS + "/2-project-api.png", fullPage: true });
+    await shot("console-api");
   });
   await step("snippets contain the real URL and key", async () => {
     for (const name of ["Browser (JS)", "Node / server", ".env", "curl", "fetch"]) {
@@ -96,7 +101,7 @@ async function step(name, fn) {
     await page.fill("#cors", "*");
     await page.click("#saveRules");
     await page.locator("#rulesStatus.ok").waitFor(t);
-    await page.screenshot({ path: SHOTS + "/3-rules.png", fullPage: true });
+    await shot("console-rules");
   });
   await step("rules: invalid name is rejected in the page", async () => {
     await page.click("#addCol");
@@ -140,7 +145,7 @@ async function step(name, fn) {
     await page.fill("#docForm [name=custom]", "todos");
     await page.click("#docForm button.primary");
     await page.locator("#docs pre", { hasText: "Buy milk" }).waitFor(t);
-    await page.screenshot({ path: SHOTS + "/4-data-browser.png", fullPage: true });
+    await shot("data-browser");
     await page.click("#back");
     await page.getByRole("heading", { name: "Projects" }).waitFor(t);
   });
